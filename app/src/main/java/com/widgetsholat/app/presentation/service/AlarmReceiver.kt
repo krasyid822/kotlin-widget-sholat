@@ -1,11 +1,14 @@
 package com.widgetsholat.app.presentation.service
 
+import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.PowerManager
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.updateAll
+import com.widgetsholat.app.data.scheduler.DailySyncWorker
 import com.widgetsholat.app.data.scheduler.PrayerAlarmScheduler
 import com.widgetsholat.app.domain.model.PrayerName
 import com.widgetsholat.app.domain.repository.PrayerRepository
@@ -44,11 +47,19 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
                     ACTION_ANALOG_WIDGET_TICK -> handleAnalogWidgetTick(context)
                     ACTION_TRACKING_START -> handleTrackingStart(context, intent)
                     ACTION_TRACKING_RESUME -> handleTrackingResume(context, intent)
+                    ACTION_RESTART_AOD -> handleRestartAod(context)
+                    ACTION_DAILY_RESCHEDULE,
+                    AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
                     Intent.ACTION_BOOT_COMPLETED,
+                    Intent.ACTION_MY_PACKAGE_REPLACED,
+                    ACTION_QUICKBOOT_POWERON,
+                    ACTION_HTC_QUICKBOOT_POWERON,
                     Intent.ACTION_TIME_CHANGED,
                     Intent.ACTION_TIMEZONE_CHANGED,
                     Intent.ACTION_DATE_CHANGED -> rescheduleToday(context)
                 }
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed handling action=${intent.action}", t)
             } finally {
                 pendingResult.finish()
             }
@@ -65,7 +76,8 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
             putExtra(PrayerAlertService.EXTRA_PRAYER_NAME, prayerRaw)
             putExtra(PrayerAlertService.EXTRA_REMAINING_HOURS, remainingHours)
         }
-        ContextCompat.startForegroundService(context, serviceIntent)
+        runCatching { ContextCompat.startForegroundService(context, serviceIntent) }
+            .onFailure { Log.w(TAG, "Unable to start PrayerAlertService from background", it) }
         WidgetUpdater.updateAll(context)
     }
 
@@ -108,21 +120,38 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
         val overlayIntent = Intent(context, PrayerTrackerOverlayService::class.java).apply {
             putExtra(PrayerTrackerOverlayService.EXTRA_SESSION_ID, sessionId)
         }
-        ContextCompat.startForegroundService(context, overlayIntent)
+        runCatching { ContextCompat.startForegroundService(context, overlayIntent) }
+            .onFailure { Log.w(TAG, "Unable to start PrayerTrackerOverlayService from background", it) }
+    }
+
+    private suspend fun handleRestartAod(context: Context) {
+        if (settingsRepository.settingsFlow.first().aodEnabled) {
+            runCatching { AodMonitorService.start(context) }
+                .onFailure { Log.w(TAG, "Unable to restart AodMonitorService", it) }
+        }
     }
 
     private suspend fun rescheduleToday(context: Context) {
+        runCatching { DailySyncWorker.enqueuePeriodic(context) }
         val settings = settingsRepository.settingsFlow.first()
         if (settings.aodEnabled) {
-            AodMonitorService.start(context)
+            runCatching { AodMonitorService.start(context) }
+                .onFailure { Log.w(TAG, "Unable to start AodMonitorService from background", it) }
         }
-        val coords = settings.coordinates ?: return
-        val today = Instant.fromEpochMilliseconds(System.currentTimeMillis())
-            .toLocalDateTime(TimeZone.currentSystemDefault()).date
-        val schedule = prayerRepository.getScheduleForDate(today, coords)
-        alarmScheduler.scheduleDailyAlarms(schedule, settings.trackingEnabled)
-        if (GlanceAppWidgetManager(context).getGlanceIds(AnalogPrayerGlanceWidget::class.java).isNotEmpty()) {
-            alarmScheduler.scheduleNextAnalogWidgetTick()
+        val coords = settings.coordinates
+        if (coords != null) {
+            val today = Instant.fromEpochMilliseconds(System.currentTimeMillis())
+                .toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val schedule = prayerRepository.getScheduleForDate(today, coords)
+            alarmScheduler.scheduleDailyAlarms(schedule, settings.trackingEnabled)
+            if (settings.trackingEnabled) {
+                trackingRepository.getLatestPendingSession()?.let { pending ->
+                    alarmScheduler.scheduleTrackingReschedule(pending.id)
+                }
+            }
+            if (GlanceAppWidgetManager(context).getGlanceIds(AnalogPrayerGlanceWidget::class.java).isNotEmpty()) {
+                alarmScheduler.scheduleNextAnalogWidgetTick()
+            }
         }
         WidgetUpdater.updateAll(context)
     }
@@ -130,7 +159,10 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
     private suspend fun handleAnalogWidgetTick(context: Context) {
         val ids = GlanceAppWidgetManager(context).getGlanceIds(AnalogPrayerGlanceWidget::class.java)
         if (ids.isNotEmpty()) {
-            AnalogPrayerGlanceWidget.updateAllWithTick(context)
+            val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            if (powerManager?.isInteractive != false) {
+                AnalogPrayerGlanceWidget.updateAllWithTick(context)
+            }
             alarmScheduler.scheduleNextAnalogWidgetTick()
         } else {
             alarmScheduler.cancelAnalogWidgetTick()
@@ -138,11 +170,17 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
     }
 
     companion object {
+        private const val TAG = "AlarmReceiver"
+        private const val ACTION_QUICKBOOT_POWERON = "android.intent.action.QUICKBOOT_POWERON"
+        private const val ACTION_HTC_QUICKBOOT_POWERON = "com.htc.intent.action.QUICKBOOT_POWERON"
+
         const val ACTION_PRAYER_ALERT = "com.widgetsholat.app.ACTION_PRAYER_ALERT"
         const val ACTION_WIDGET_REFRESH = "com.widgetsholat.app.ACTION_WIDGET_REFRESH"
         const val ACTION_ANALOG_WIDGET_TICK = "com.widgetsholat.app.ACTION_ANALOG_WIDGET_TICK"
         const val ACTION_TRACKING_START = "com.widgetsholat.app.ACTION_TRACKING_START"
         const val ACTION_TRACKING_RESUME = "com.widgetsholat.app.ACTION_TRACKING_RESUME"
+        const val ACTION_DAILY_RESCHEDULE = "com.widgetsholat.app.ACTION_DAILY_RESCHEDULE"
+        const val ACTION_RESTART_AOD = "com.widgetsholat.app.ACTION_RESTART_AOD"
 
         const val EXTRA_PRAYER_NAME = "extra_prayer_name"
         const val EXTRA_START_TIME_MS = "extra_start_time_ms"

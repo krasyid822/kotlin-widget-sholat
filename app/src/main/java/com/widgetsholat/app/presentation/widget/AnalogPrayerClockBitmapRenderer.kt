@@ -84,6 +84,7 @@ object AnalogPrayerClockBitmapRenderer {
             color = when {
                 state.activeArc?.isSyuruq == true -> Color.parseColor("#FF5252")
                 state.activeArc?.isWarning == true -> Color.parseColor("#FFAB40")
+                state.activeArc?.isIshaAfterMidnight == true -> Color.parseColor("#FFD54F")
                 else -> Color.parseColor("#69F0AE")
             }
             textSize = 11f * scale
@@ -115,9 +116,26 @@ object AnalogPrayerClockBitmapRenderer {
         canvas.drawCircle(cx, cy, radius, ringPaint)
 
         state.activeArc?.let { arc ->
+            val arcRect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+            arc.ishaAfterMidnightArc?.let { afterMidnight ->
+                val afterMidnightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor("#FFD54F")
+                    style = Paint.Style.STROKE
+                    strokeWidth = 5f * scale
+                    strokeCap = Paint.Cap.ROUND
+                }
+                canvas.drawArc(
+                    arcRect,
+                    afterMidnight.startAngle,
+                    afterMidnight.sweepAngle,
+                    false,
+                    afterMidnightPaint
+                )
+            }
             val arcColor = when {
                 arc.isSyuruq -> Color.parseColor("#FF5252")
                 arc.isWarning -> Color.parseColor("#FFAB40")
+                arc.isIshaAfterMidnight -> Color.parseColor("#FFD54F")
                 else -> Color.parseColor("#69F0AE")
             }
             val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -126,7 +144,6 @@ object AnalogPrayerClockBitmapRenderer {
                 strokeWidth = 5f * scale
                 strokeCap = Paint.Cap.ROUND
             }
-            val arcRect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
             canvas.drawArc(arcRect, arc.startAngle, arc.sweepAngle, false, arcPaint)
         }
 

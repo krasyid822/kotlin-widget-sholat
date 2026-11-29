@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -51,7 +52,9 @@ fun AodClockScreen(
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier.offset(x = state.shiftXDp.dp, y = state.shiftYDp.dp),
+            modifier = Modifier
+                .offset(x = state.shiftXDp.dp, y = state.shiftYDp.dp)
+                .alpha(if (state.isDimmed) 0.45f else 1f),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -67,9 +70,21 @@ fun AodClockScreen(
                 )
 
                 state.arcState?.let { arc ->
+                    arc.ishaAfterMidnightArc?.let { afterMidnight ->
+                        drawArc(
+                            color = Color(0xFFFFD54F),
+                            startAngle = afterMidnight.startAngle,
+                            sweepAngle = afterMidnight.sweepAngle,
+                            useCenter = false,
+                            topLeft = Offset(center.x - radius, center.y - radius),
+                            size = Size(radius * 2f, radius * 2f),
+                            style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
                     val arcColor = when {
                         arc.isSyuruq -> Color(0xFFFF5252)
                         arc.isWarning -> Color(0xFFFFAB40)
+                        arc.isIshaAfterMidnight -> Color(0xFFFFD54F)
                         else -> Color(0xFF69F0AE)
                     }
                     drawArc(

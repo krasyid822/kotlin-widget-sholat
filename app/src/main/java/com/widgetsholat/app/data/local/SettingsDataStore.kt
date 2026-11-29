@@ -24,6 +24,7 @@ class SettingsDataStore(private val context: Context) {
         val CUSTOM_AUDIO_URI = stringPreferencesKey("custom_audio_uri")
         val AOD_ENABLED = booleanPreferencesKey("aod_enabled")
         val TRACKING_ENABLED = booleanPreferencesKey("tracking_enabled")
+        val REAL_SUN_ENABLED = booleanPreferencesKey("real_sun_enabled")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -42,7 +43,8 @@ class SettingsDataStore(private val context: Context) {
             coordinates = coords,
             customAudioUri = prefs[Keys.CUSTOM_AUDIO_URI],
             aodEnabled = prefs[Keys.AOD_ENABLED] ?: false,
-            trackingEnabled = prefs[Keys.TRACKING_ENABLED] ?: false
+            trackingEnabled = prefs[Keys.TRACKING_ENABLED] ?: false,
+            realSunEnabled = prefs[Keys.REAL_SUN_ENABLED] ?: false
         )
     }
 
@@ -73,6 +75,12 @@ class SettingsDataStore(private val context: Context) {
     suspend fun setTrackingEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.TRACKING_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setRealSunEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.REAL_SUN_ENABLED] = enabled
         }
     }
 }

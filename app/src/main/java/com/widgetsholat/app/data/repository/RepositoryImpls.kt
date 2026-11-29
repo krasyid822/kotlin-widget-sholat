@@ -46,6 +46,9 @@ class SettingsRepositoryImpl(
 
     override suspend fun setTrackingEnabled(enabled: Boolean) =
         dataStore.setTrackingEnabled(enabled)
+
+    override suspend fun setRealSunEnabled(enabled: Boolean) =
+        dataStore.setRealSunEnabled(enabled)
 }
 
 class TrackingRepositoryImpl(
@@ -105,5 +108,29 @@ class TrackingRepositoryImpl(
         )
         dao.completeSession(sessionId, p2.name, category.name)
         return dao.getById(sessionId)?.toDomain()
+    }
+
+    override suspend fun getAllSessions(): List<PrayerTrackingSession> =
+        dao.getAll().map { it.toDomain() }
+
+    override suspend fun hasAnySessions(): Boolean =
+        dao.countAll() > 0
+
+    override suspend fun replaceAllSessions(sessions: List<PrayerTrackingSession>) {
+        val entities = sessions.map { session ->
+            TrackingEntity(
+                id = 0L,
+                dateIso = session.date.toString(),
+                prayerName = session.prayerName.name,
+                prayerStartTimeEpochMs = session.prayerStartTime.toEpochMilliseconds(),
+                prayerEndTimeEpochMs = session.prayerEndTime.toEpochMilliseconds(),
+                p0TimestampEpochMs = session.p0Timestamp?.toEpochMilliseconds(),
+                p1Mode = session.p1Mode?.name,
+                p2Location = session.p2Location?.name,
+                category = session.category?.name,
+                status = session.status.name
+            )
+        }
+        dao.replaceAll(entities)
     }
 }

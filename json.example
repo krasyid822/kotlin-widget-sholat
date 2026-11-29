@@ -1,0 +1,67 @@
+{
+  "_schema": {
+    "description": "Dokumentasi struktur data ekspor/impor Tracking Sholat (format JSON v1) untuk interoperabilitas antar platform.",
+    "topLevelFields": {
+      "schemaVersion": "Integer (wajib). Saat ini bernilai 1.",
+      "exportedAt": "String ISO-8601 UTC timestamp (opsional saat impor), contoh: '2026-11-29T14:30:00Z'.",
+      "source": "String pengidentifikasi aplikasi sumber (opsional saat impor), contoh: 'kotlin-widget-sholat'.",
+      "sessions": "Array of session objects (wajib)."
+    },
+    "sessionFields": {
+      "date": "String ISO-8601 tanggal lokal YYYY-MM-DD (wajib), contoh: '2026-11-29'.",
+      "prayerName": "String enum wajib: 'SUBUH' | 'DZUHUR' | 'ASHAR' | 'MAGHRIB' | 'ISYA'.",
+      "prayerStartTime": "String ISO-8601 UTC timestamp waktu masuk sholat (wajib).",
+      "prayerEndTime": "String ISO-8601 UTC timestamp batas akhir waktu sholat (wajib).",
+      "p0Timestamp": "String ISO-8601 UTC timestamp saat pengguna menjawab 'udah' sholat (nullable: null jika IN_PROGRESS).",
+      "p1Mode": "String enum atau null: 'SENDIRI' | 'JAMAAH' | null.",
+      "p2Location": "String enum atau null: 'MASJID' | 'NON_MASJID' | null.",
+      "category": "String enum atau null: 'JAMAAH_MASJID' | 'JAMAAH_NON_MASJID' | 'SENDIRI_MASJID' | 'SENDIRI_NON_MASJID' | 'QODHO' | null. Jika null pada status COMPLETED dengan p0/p1/p2 lengkap, aplikasi akan menghitung otomatis.",
+      "status": "String enum wajib: 'IN_PROGRESS' | 'COMPLETED'."
+    },
+    "categoryEvaluationRules": [
+      "Level 1 (JAMAAH_MASJID): p0Timestamp <= prayerEndTime AND p1Mode == 'JAMAAH' AND p2Location == 'MASJID'",
+      "Level 2 (JAMAAH_NON_MASJID): p0Timestamp <= prayerEndTime AND p1Mode == 'JAMAAH' AND p2Location == 'NON_MASJID'",
+      "Level 3 (SENDIRI_MASJID): p0Timestamp <= prayerEndTime AND p1Mode == 'SENDIRI' AND p2Location == 'MASJID'",
+      "Level 4 (SENDIRI_NON_MASJID): p0Timestamp <= prayerEndTime AND p1Mode == 'SENDIRI' AND p2Location == 'NON_MASJID'",
+      "Level 5 (QODHO): p0Timestamp > prayerEndTime (p0Timestamp, p1Mode, dan p2Location tetap disimpan utuh)"
+    ]
+  },
+  "schemaVersion": 1,
+  "exportedAt": "2026-11-29T14:30:00Z",
+  "source": "kotlin-widget-sholat",
+  "sessions": [
+    {
+      "date": "2026-11-29",
+      "prayerName": "DZUHUR",
+      "prayerStartTime": "2026-11-29T05:10:00Z",
+      "prayerEndTime": "2026-11-29T08:30:00Z",
+      "p0Timestamp": "2026-11-29T05:25:00Z",
+      "p1Mode": "JAMAAH",
+      "p2Location": "MASJID",
+      "category": "JAMAAH_MASJID",
+      "status": "COMPLETED"
+    },
+    {
+      "date": "2026-11-29",
+      "prayerName": "SUBUH",
+      "prayerStartTime": "2026-11-28T21:15:00Z",
+      "prayerEndTime": "2026-11-28T22:30:00Z",
+      "p0Timestamp": "2026-11-28T23:05:00Z",
+      "p1Mode": "SENDIRI",
+      "p2Location": "NON_MASJID",
+      "category": "QODHO",
+      "status": "COMPLETED"
+    },
+    {
+      "date": "2026-11-29",
+      "prayerName": "ASHAR",
+      "prayerStartTime": "2026-11-29T08:30:00Z",
+      "prayerEndTime": "2026-11-29T11:05:00Z",
+      "p0Timestamp": null,
+      "p1Mode": null,
+      "p2Location": null,
+      "category": null,
+      "status": "IN_PROGRESS"
+    }
+  ]
+}

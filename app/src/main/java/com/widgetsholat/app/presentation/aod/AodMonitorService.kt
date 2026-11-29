@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.widgetsholat.app.PrayerApp
+import com.widgetsholat.app.presentation.service.AlarmReceiver
 
 class AodMonitorService : Service() {
 
@@ -43,8 +44,10 @@ class AodMonitorService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val restartIntent = Intent(applicationContext, AodMonitorService::class.java)
-        val pendingIntent = PendingIntent.getForegroundService(
+        val restartIntent = Intent(applicationContext, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_RESTART_AOD
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
             applicationContext,
             RESTART_REQUEST_CODE,
             restartIntent,

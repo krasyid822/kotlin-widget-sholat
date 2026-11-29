@@ -1,2 +1,3 @@
 mulai konfigurasi signingConfigs.
-jalankan review code, terutama memastikan aplikasi tidak menguras baterai tidak terbunuh dan bisa bangkit dari kematian
+jalankan review code, terutama memastikan aplikasi tidak menguras baterai tidak terbunuh dan bisa bangkit dari kematian.
+jalankan review mode aod, pastikan refresh rate masih satu menit sekali, menghindari pemborosan daya. Karena beberapa device mengalami pemborosan daya dan layar tidak meredup di mode aod, salah satunya ditemukan di brand xiaomi.

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -34,4 +35,24 @@ interface TrackingDao {
         "UPDATE prayer_tracking_sessions SET p2Location = :p2Location, category = :category, status = 'COMPLETED' WHERE id = :id"
     )
     suspend fun completeSession(id: Long, p2Location: String, category: String)
+
+    @Query("SELECT * FROM prayer_tracking_sessions ORDER BY prayerStartTimeEpochMs DESC")
+    suspend fun getAll(): List<TrackingEntity>
+
+    @Query("SELECT COUNT(*) FROM prayer_tracking_sessions")
+    suspend fun countAll(): Int
+
+    @Query("DELETE FROM prayer_tracking_sessions")
+    suspend fun deleteAll()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<TrackingEntity>)
+
+    @Transaction
+    suspend fun replaceAll(entities: List<TrackingEntity>) {
+        deleteAll()
+        if (entities.isNotEmpty()) {
+            insertAll(entities)
+        }
+    }
 }

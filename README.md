@@ -51,3 +51,10 @@ What is the two-letter country code for this unit?
   [Unknown]:  ID
 Is CN=Rasyid Kurniawan, OU=krasyid822, O=krasyid822, L=Medan, ST=Sumatera Utara, C=ID correct?
   [no]:  yes
+
+## Special Additionaly Steps
+
+### Xiaomi brand
+
+Perlu mengaktifkan ini:
+![_MEDIA/xiaomi.png](_MEDIA/xiaomi.png)

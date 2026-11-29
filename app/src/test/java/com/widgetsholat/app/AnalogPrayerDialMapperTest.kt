@@ -74,7 +74,7 @@ class AnalogPrayerDialMapperTest {
     }
 
     @Test
-    fun `midnight to subuh resolves active Isya window and syuruqArc is always visible`() {
+    fun `midnight to subuh resolves active Isya window and hides syuruqArc`() {
         val schedule = sampleSchedule()
         val midnightNow = instantAt(0, 5)
 
@@ -82,8 +82,44 @@ class AnalogPrayerDialMapperTest {
 
         assertNotNull(state.activeArc)
         assertTrue(state.statusLabel.startsWith("Isya"))
+        assertEquals(null, state.syuruqArc)
+    }
+
+    @Test
+    fun `during syuruq interval shows syuruqArc`() {
+        val schedule = sampleSchedule()
+        val syuruqNow = instantAt(5, 50)
+
+        val state = AnalogPrayerDialMapper.map(schedule, syuruqNow, tz)
+
         assertNotNull(state.syuruqArc)
         assertTrue(state.syuruqArc!!.sweepAngle >= 3.5f)
+    }
+
+    @Test
+    fun `after syuruq before dzuhur shows countdown to dzuhur instead of subuh`() {
+        val schedule = sampleSchedule()
+        val afterSyuruqNow = instantAt(8, 30)
+
+        val state = AnalogPrayerDialMapper.map(schedule, afterSyuruqNow, tz)
+
+        assertEquals(null, state.activeArc)
+        assertEquals("Menuju Dzuhur • 11:45 (-3j 15m)", state.statusLabel)
+        assertTrue(!state.statusLabel.contains("Subuh"))
+    }
+
+    @Test
+    fun `realSunEnabled sets Maghrib marker and clock at Maghrib to 00_00`() {
+        val schedule = sampleSchedule()
+        val state = AnalogPrayerDialMapper.map(schedule, schedule.maghrib, tz, realSunEnabled = true)
+
+        assertEquals("00:00", state.currentTimeText)
+        assertEquals(-90f, state.hourAngle, 0.01f)
+        assertEquals(-90f, state.minuteAngle, 0.01f)
+
+        val maghribMarker = state.markers.first { it.prayerName == PrayerName.MAGHRIB }
+        assertEquals("00:00", maghribMarker.timeText)
+        assertEquals(270f, maghribMarker.dialAngleDegrees, 0.01f)
     }
 
     private fun angularDistance(a: Float, b: Float): Float {

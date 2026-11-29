@@ -1,5 +1,6 @@
 package com.widgetsholat.app.presentation.aod
 
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -42,6 +43,8 @@ class ScreenOffReceiver : BroadcastReceiver(), KoinComponent {
                 if (settingsRepository.settingsFlow.first().aodEnabled) {
                     delay(400L)
                     if (powerManager?.isInteractive == true) return@launch
+                    val keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+                    if (keyguardManager?.isKeyguardLocked != true) return@launch
 
                     @Suppress("DEPRECATION")
                     screenWakeLock = powerManager?.newWakeLock(

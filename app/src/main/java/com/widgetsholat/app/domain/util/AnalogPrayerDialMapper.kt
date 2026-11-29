@@ -19,12 +19,14 @@ object AnalogPrayerDialMapper {
     fun map(
         schedule: DailyPrayerSchedule,
         now: Instant,
-        timeZone: TimeZone = TimeZone.currentSystemDefault()
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+        realSunEnabled: Boolean = false
     ): AnalogWidgetDialState {
-        val nowLocal = now.toLocalDateTime(timeZone)
-        val hourAngle = PrayerArcCalculator.timeToDialAngle(nowLocal.hour, nowLocal.minute)
-        val minuteAngle = nowLocal.minute * 6f - 90f
-        val currentTimeText = "%02d:%02d".format(nowLocal.hour, nowLocal.minute)
+        val realSunAnchor = if (realSunEnabled) schedule.maghrib else null
+        val (nowHour, nowMinute) = PrayerArcCalculator.resolveClockHourMinute(now, timeZone, realSunAnchor)
+        val hourAngle = PrayerArcCalculator.timeToDialAngle(nowHour, nowMinute)
+        val minuteAngle = nowMinute * 6f - 90f
+        val currentTimeText = "%02d:%02d".format(nowHour, nowMinute)
 
         val locationLabel = schedule.coordinates.label.ifBlank {
             CoordinateParser.format(schedule.coordinates)
@@ -32,17 +34,28 @@ object AnalogPrayerDialMapper {
 
         val activeWindow = schedule.resolveActiveWindow(now)
         val activeArc = activeWindow?.let {
-            PrayerArcCalculator.calculateArc(now, it, timeZone)
+            PrayerArcCalculator.calculateArc(now, it, timeZone, realSunAnchor)
         }
-        val syuruqArc = PrayerArcCalculator.calculateSyuruqDurationArc(
-            syuruqStartTime = schedule.syuruqStartTime,
-            syuruqEndTime = schedule.syuruqEndTime,
-            timeZone = timeZone
-        )
+        val syuruqArc = if (schedule.isInSyuruqInterval(now)) {
+            PrayerArcCalculator.calculateSyuruqDurationArc(
+                syuruqStartTime = schedule.syuruqStartTime,
+                syuruqEndTime = schedule.syuruqEndTime,
+                timeZone = timeZone,
+                realSunAnchorMaghrib = realSunAnchor
+            )
+        } else {
+            null
+        }
 
-        val statusLabel = activeArc?.label ?: run {
-            val subuhLocal = schedule.subuh.toLocalDateTime(timeZone)
-            "Menuju Subuh • %02d:%02d".format(subuhLocal.hour, subuhLocal.minute)
+        val statusLabel = activeArc?.label ?: if (now >= schedule.syuruqEndTime && now < schedule.dzuhur) {
+            PrayerArcCalculator.formatWaitingDzuhurLabel(now, schedule.dzuhur, timeZone, realSunAnchor)
+        } else {
+            val (subuhHour, subuhMinute) = PrayerArcCalculator.resolveClockHourMinute(
+                schedule.subuh,
+                timeZone,
+                realSunAnchor
+            )
+            "Menuju Subuh • %02d:%02d".format(subuhHour, subuhMinute)
         }
 
         val rawMarkers = listOf(
@@ -53,11 +66,11 @@ object AnalogPrayerDialMapper {
             PrayerName.MAGHRIB to schedule.maghrib,
             PrayerName.ISYA to schedule.isya
         ).map { (name, instant) ->
-            val local = instant.toLocalDateTime(timeZone)
-            val dialAngle = normalizeAngle(PrayerArcCalculator.timeToDialAngle(local.hour, local.minute))
+            val (hour, minute) = PrayerArcCalculator.resolveClockHourMinute(instant, timeZone, realSunAnchor)
+            val dialAngle = normalizeAngle(PrayerArcCalculator.timeToDialAngle(hour, minute))
             AnalogPrayerMarker(
                 prayerName = name,
-                timeText = "%02d:%02d".format(local.hour, local.minute),
+                timeText = "%02d:%02d".format(hour, minute),
                 dialAngleDegrees = dialAngle,
                 labelAngleDegrees = dialAngle,
                 isActive = activeWindow?.prayerName == name,

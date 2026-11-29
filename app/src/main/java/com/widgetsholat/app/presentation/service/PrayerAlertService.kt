@@ -5,22 +5,26 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.ToneGenerator
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.widgetsholat.app.PrayerApp
 import com.widgetsholat.app.domain.model.PrayerName
 import com.widgetsholat.app.domain.repository.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -45,6 +49,7 @@ class PrayerAlertService : Service(), TextToSpeech.OnInitListener {
     private var pendingPrayerName: PrayerName = PrayerName.SUBUH
     private var pendingRemainingHours: Long = 1L
     private var customAudioUri: String? = null
+    private var watchdogJob: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -58,7 +63,18 @@ class PrayerAlertService : Service(), TextToSpeech.OnInitListener {
         pendingPrayerName = runCatching { PrayerName.valueOf(prayerRaw) }.getOrDefault(PrayerName.SUBUH)
         pendingRemainingHours = max(1L, intent?.getLongExtra(EXTRA_REMAINING_HOURS, 1L) ?: 1L)
 
-        startForeground(NOTIFICATION_ID, buildNotification(pendingPrayerName))
+        val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        } else {
+            0
+        }
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(pendingPrayerName), fgsType)
+
+        watchdogJob?.cancel()
+        watchdogJob = serviceScope.launch {
+            delay(WATCHDOG_TIMEOUT_MS)
+            cleanupAndStop()
+        }
 
         serviceScope.launch {
             customAudioUri = settingsRepository.settingsFlow.first().customAudioUri
@@ -200,6 +216,8 @@ class PrayerAlertService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun cleanupAndStop() {
+        watchdogJob?.cancel()
+        watchdogJob = null
         runCatching { tts?.stop(); tts?.shutdown() }
         tts = null
         runCatching { mediaPlayer?.stop(); mediaPlayer?.release() }
@@ -257,5 +275,6 @@ class PrayerAlertService : Service(), TextToSpeech.OnInitListener {
         const val EXTRA_REMAINING_HOURS = "extra_remaining_hours"
         private const val NOTIFICATION_ID = 1001
         private const val UTTERANCE_ID = "prayer_alert_tts"
+        private const val WATCHDOG_TIMEOUT_MS = 180_000L
     }
 }

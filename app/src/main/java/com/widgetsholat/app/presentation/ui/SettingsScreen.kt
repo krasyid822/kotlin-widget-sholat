@@ -368,6 +368,29 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
+                Text("Mode Real Sun (Jam Analog)", fontWeight = FontWeight.Medium)
+                Text(
+                    "Jam 00:00 dimulai saat masuk Maghrib (hanya jam analog)",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Switch(
+                checked = settings.realSunEnabled,
+                onCheckedChange = { enabled ->
+                    scope.launch {
+                        settingsRepository.setRealSunEnabled(enabled)
+                        WidgetUpdater.updateAll(context)
+                    }
+                }
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text("Tracking Sholat & Smart Modal", fontWeight = FontWeight.Medium)
                 Text("Tampilkan modal +5 menit setelah adzan", style = MaterialTheme.typography.bodySmall)
             }

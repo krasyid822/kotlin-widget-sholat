@@ -64,7 +64,7 @@ class AnalogPrayerGlanceWidget : GlanceAppWidget(), KoinComponent {
         val today = now.toLocalDateTime(tz).date
         val schedule = coords?.let { prayerRepository.getScheduleForDate(today, it) }
         val density = context.resources.displayMetrics.density
-        PrayerAlarmScheduler(context).scheduleNextAnalogWidgetTick()
+        runCatching { PrayerAlarmScheduler(context).scheduleNextAnalogWidgetTick() }
 
         provideContent {
             val prefs = currentState<Preferences>()
@@ -78,7 +78,12 @@ class AnalogPrayerGlanceWidget : GlanceAppWidget(), KoinComponent {
                     val size = LocalSize.current
                     val widthPx = (size.width.value * density).roundToInt()
                     val heightPx = (size.height.value * density).roundToInt()
-                    val dialState = AnalogPrayerDialMapper.map(schedule, tickNow, tz)
+                    val dialState = AnalogPrayerDialMapper.map(
+                        schedule = schedule,
+                        now = tickNow,
+                        timeZone = tz,
+                        realSunEnabled = settings.realSunEnabled
+                    )
                     val bitmap = AnalogPrayerClockBitmapRenderer.render(
                         state = dialState,
                         widthPx = widthPx,

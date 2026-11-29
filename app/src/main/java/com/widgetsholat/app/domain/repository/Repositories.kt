@@ -14,7 +14,8 @@ data class AppSettings(
     val coordinates: CoordinatesInput? = null,
     val customAudioUri: String? = null,
     val aodEnabled: Boolean = false,
-    val trackingEnabled: Boolean = false
+    val trackingEnabled: Boolean = false,
+    val realSunEnabled: Boolean = false
 )
 
 interface PrayerRepository {
@@ -27,6 +28,7 @@ interface SettingsRepository {
     suspend fun saveCustomAudioUri(uri: String?)
     suspend fun setAodEnabled(enabled: Boolean)
     suspend fun setTrackingEnabled(enabled: Boolean)
+    suspend fun setRealSunEnabled(enabled: Boolean)
 }
 
 interface TrackingRepository {
@@ -42,4 +44,7 @@ interface TrackingRepository {
     suspend fun recordP0(sessionId: Long, p0: Instant)
     suspend fun recordP1(sessionId: Long, p1: TrackingExecutionMode)
     suspend fun recordP2AndComplete(sessionId: Long, p2: TrackingLocation): PrayerTrackingSession?
+    suspend fun getAllSessions(): List<PrayerTrackingSession>
+    suspend fun hasAnySessions(): Boolean
+    suspend fun replaceAllSessions(sessions: List<PrayerTrackingSession>)
 }

@@ -8,6 +8,7 @@ import android.os.Build
 import com.widgetsholat.app.domain.model.DailyPrayerSchedule
 import com.widgetsholat.app.domain.model.PrayerName
 import com.widgetsholat.app.presentation.service.AlarmReceiver
+import java.util.Calendar
 import kotlinx.datetime.Clock
 
 class PrayerAlarmScheduler(private val context: Context) {
@@ -54,6 +55,23 @@ class PrayerAlarmScheduler(private val context: Context) {
                 prayerName = PrayerName.SYURUQ.name
             )
         }
+
+        scheduleMidnightReschedule()
+    }
+
+    private fun scheduleMidnightReschedule() {
+        val nextMidnight = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 5)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        scheduleExact(
+            requestCode = REQUEST_CODE_MIDNIGHT_RESCHEDULE,
+            triggerAtMs = nextMidnight.timeInMillis,
+            action = AlarmReceiver.ACTION_DAILY_RESCHEDULE
+        )
     }
 
     fun scheduleTrackingReschedule(sessionId: Long, delayMinutes: Long = 5L) {
@@ -84,7 +102,8 @@ class PrayerAlarmScheduler(private val context: Context) {
             true
         }
         if (canExact) {
-            manager.setExact(AlarmManager.RTC, nextMinuteMs, pendingIntent)
+            runCatching { manager.setExact(AlarmManager.RTC, nextMinuteMs, pendingIntent) }
+                .onFailure { manager.set(AlarmManager.RTC, nextMinuteMs, pendingIntent) }
         } else {
             manager.set(AlarmManager.RTC, nextMinuteMs, pendingIntent)
         }
@@ -134,7 +153,11 @@ class PrayerAlarmScheduler(private val context: Context) {
             true
         }
         if (canExact) {
-            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pendingIntent)
+            runCatching {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pendingIntent)
+            }.onFailure {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pendingIntent)
+            }
         } else {
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pendingIntent)
         }
@@ -142,5 +165,6 @@ class PrayerAlarmScheduler(private val context: Context) {
 
     companion object {
         private const val REQUEST_CODE_ANALOG_TICK = 301
+        private const val REQUEST_CODE_MIDNIGHT_RESCHEDULE = 302
     }
 }
